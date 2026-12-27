@@ -181,17 +181,32 @@ test("unified report catalog renders every report, topic, learning prompt, and u
   assert.match(html, /aria-label="Browse business reports"/);
   assert.match(html, /id="report-search"/);
   assert.match(html, /id="report-topic"/);
-  assert.equal((html.match(/<article\b[^>]*id="report-/g) ?? []).length, 48);
+  const catalog = require("../../static/report-data/manifest.json");
+  const entries = Object.values(catalog);
+  assert.equal(entries.length, 58);
+  for (const report of reports) assert.ok(catalog[report.slug], report.slug);
+  assert.equal((html.match(/<article\b[^>]*id="report-/g) ?? []).length, 25);
   for (const topic of topics) assert.ok(html.includes(`id="${topic.id}"`), `Missing topic anchor: ${topic.id}`);
-  for (const report of reports) {
-    assert.equal((html.match(new RegExp(`id="report-${report.slug}"`, "g")) ?? []).length, 1, report.slug);
-  }
   const packs = yaml.load(fs.readFileSync(path.join(root, "config/report_pack_catalog.yaml"), "utf8"));
-  // All reports with prior teaching guidance retain an expandable interpretation section.
   const guidedIds = new Set(packs.packs.flatMap((pack) => pack.reports.map((item) => item.report_slug)));
-  assert.equal((html.match(/<summary\b[^>]*>Interpret this report<\/summary>/g) ?? []).length, guidedIds.size);
   const sitemap = fs.readFileSync(path.join(build, "sitemap.xml"), "utf8");
-  assert.ok(!sitemap.includes(`${branding.baseUrl}/docs/analytics/reports`));
+  for (const report of entries) {
+    const route = "/docs/analytics/reports/" + report.slug;
+    assert.ok(sitemap.includes(`<loc>${branding.baseUrl}${route}</loc>`), route);
+    const detail = fs.readFileSync(builtFile(route), "utf8");
+    const cards = html.match(new RegExp(`id="report-${report.slug}"`, "g")) ?? [];
+    assert.equal(cards.length, report.visibility === "specialist" ? 0 : 1, report.slug);
+    if (report.visibility === "retired") {
+      assert.ok(detail.includes(`href="/docs/analytics/reports/${report.replacement}"`), route);
+      continue;
+    }
+    assert.ok(detail.includes("Read the evidence"), route);
+    if (guidedIds.has(report.slug)) assert.ok(detail.includes("Interpret this report"), route);
+    if (report.csv_enabled) {
+      const csv = `/reports/${report.area}/${report.process_group}/${report.slug}/${report.slug}.csv`;
+      assert.ok(detail.includes(`href="${csv}"`) && builtFile(csv), csv);
+    }
+  }
   for (const name of ["", "/lens-packs", "/financial", "/managerial", "/audit", "/executive-overview", "/commercial-and-working-capital", "/payroll-perspective", "/operations-and-risk"]) {
     const redirect = fs.readFileSync(builtFile(`/docs/analytics/reports${name}`), "utf8");
     assert.ok(redirect.includes("/docs/analytics"), `Former report page: ${name}`);
@@ -230,9 +245,12 @@ test("top-level query library renders every SQL file with shared browsing contro
 test("rendered internal links and static downloads point to existing build files", () => {
   assert.equal(docs.length, 47, "Update the reviewed authored-page inventory if intentionally changed");
   const sitemap = fs.readFileSync(path.join(build, "sitemap.xml"), "utf8");
-  assert.equal((sitemap.match(/<loc>/g) ?? []).length, 49);
+  assert.equal((sitemap.match(/<loc>/g) ?? []).length, 108);
+  assert.ok(sitemap.includes(`<loc>${branding.baseUrl}/privacy</loc>`));
   const anchorCache = new Map();
-  for (const route of ["/", ...docs.map((doc) => doc.route)]) {
+  const manifest = require("../../static/report-data/manifest.json");
+  const dynamic = new Set(require("../../src/data/reportTopics.json").flatMap(t => t.reports).filter(key => manifest[key]?.visibility === "specialist").map(key => `report-${key}`));
+  for (const route of ["/", "/privacy", ...docs.map((doc) => doc.route)]) {
     const file = builtFile(route);
     const html = fs.readFileSync(file, "utf8");
     const links = [...html.matchAll(/<a\b[^>]*href="([^"]*)"/g)].map((match) => match[1]);
@@ -244,6 +262,11 @@ test("rendered internal links and static downloads point to existing build files
       if (url.hash && target.endsWith(".html")) {
         if (!anchorCache.has(target)) {
           anchorCache.set(target, new Set([...fs.readFileSync(target, "utf8").matchAll(/\bid="([^"]+)"/g)].map((match) => match[1])));
+        }
+        // Specialist cards mount on hash navigation. The browser test checks this behavior.
+        if (url.pathname === "/docs/analytics" && dynamic.has(url.hash.slice(1))) {
+          assert.ok(builtFile(`/docs/analytics/reports/${url.hash.slice(8)}`), href);
+          continue;
         }
         assert.ok(anchorCache.get(target).has(decodeURIComponent(url.hash.slice(1))), `Missing fragment ${href} from ${route}`);
       }
