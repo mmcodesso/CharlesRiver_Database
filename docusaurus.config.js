@@ -271,7 +271,6 @@ const config = {
               label: "License",
               to: "/docs/technical/license",
             },
-            { label: "Privacy", to: "/privacy" },
           ],
         },
       ],
