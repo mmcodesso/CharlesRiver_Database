@@ -54,7 +54,8 @@ async function check(browser, width, mode) {
       assert.equal(events.at(-1).body.target,"data-sqlite");
       assert.equal(events.filter(e=>e.body.kind==="view").length,2);
       assert(events.some(e=>e.body.kind==="active"));
-      await p.locator('footer a[href="/privacy"]').first().click();
+      assert.equal(await p.locator('footer a[href="/privacy"]').count(), 0);
+      await visit("/privacy");
       const off=p.getByRole("button",{name:"Turn off usage statistics"});
       await off.focus();await off.press("Space");
       await p.getByRole("button",{name:"Turn on usage statistics"}).waitFor();
