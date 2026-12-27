@@ -14,6 +14,7 @@ const config = {
   organizationName: "mmcodesso",
   projectName: "CharlesRiver_Database",
   trailingSlash: false,
+  clientModules: [require.resolve("./src/components/usage.js")],
   onBrokenLinks: "throw",
   staticDirectories: ["static", "queries", ...(process.env.CI === 'true' || process.env.WORKERS_CI === '1' ? ['outputs/_published_report_assets'] : [])],
   i18n: {
@@ -270,6 +271,7 @@ const config = {
               label: "License",
               to: "/docs/technical/license",
             },
+            { label: "Privacy", to: "/privacy" },
           ],
         },
       ],
