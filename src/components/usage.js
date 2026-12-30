@@ -138,7 +138,9 @@ export function choose(off) {
 }
 
 function allowed() {
-  return page && window.top === window && !window.opener && preference() === "on";
+  return page && window.top === window && !window.opener && preference() === "on" &&
+    navigator.webdriver !== true && !document.prerendering &&
+    !/bot\b|crawler|spider|headless(?:chrome|bot)|GoogleOther|ChatGPT-User|Claude-User|lighthouse|facebookexternalhit/i.test(navigator.userAgent);
 }
 function send(details) {
   try {
@@ -160,7 +162,7 @@ function reset() {
 function flush() {
   const now = performance.now();
   const ms = Math.floor(Math.min(now, idle) - checkpoint);
-  if (viewed && ms > 0 && ms <= 60000) send({kind: "active", ms});
+  if (viewed && ms >= 1000 && ms <= 60000) send({kind: "active", ms});
   checkpoint = now;
 }
 function resume() {
@@ -188,6 +190,7 @@ function start() {
   window.addEventListener("storage", e => {
     if (e.key === offKey || e.key === null) { reset(); resume(); }
   });
+  document.addEventListener("prerenderingchange", () => { if (!viewed) resume(); });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { flush(); idle = 0; }
     else resume();
